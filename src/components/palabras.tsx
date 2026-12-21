@@ -1,31 +1,47 @@
 import { palabras } from "../config/worlds"
 import { useState, useRef, useEffect } from "react"
+import type { KeyboardEvent } from "react"
 import "../style/palabras.css"
+
+type FocusTarget = {
+    fila: number
+    columna: number
+}
+
+type Color = "" | "green" | "orange" | "gray"
 
 export const CuadroPalabras = () => {
 
-    const [palabra, setPalabra] = useState(() => {
+    // Seleccionar palabra aleatoria
+    const [palabra, setPalabra] = useState<string>(() => {
         const selector = Math.floor(Math.random() * palabras.length)
         return palabras[selector].toLowerCase()
     })
 
-    const [intentos, setIntentos] = useState(
+    // Intentos
+    const [intentos, setIntentos] = useState<string[][]>(() =>
         Array.from({ length: 5 }, () => Array(palabra.length).fill(""))
     )
 
-    const [colores, setColores] = useState(
+    // Colores
+    const [colores, setColores] = useState<Color[][]>(() =>
         Array.from({ length: 5 }, () => Array(palabra.length).fill(""))
     )
 
-    const [intentoActual, setIntentoActual] = useState(0)
-    const [terminado, setTerminado] = useState(false)
-    const [resultado, setResultado] = useState("")
+    const [intentoActual, setIntentoActual] = useState<number>(0)
+    const [terminado, setTerminado] = useState<boolean>(false)
+    const [resultado, setResultado] = useState<string>("")
 
-    const inputsRef = useRef([])
-    const [focusTarget, setFocusTarget] = useState(null)
+    // Referencias de los inputs
+    const inputsRef = useRef<(HTMLInputElement | null)[]>([])
+
+    // Control del foco
+    const [focusTarget, setFocusTarget] = useState<FocusTarget | null>(null)
 
     useEffect(() => {
+
         if (focusTarget !== null) {
+
             const { fila, columna } = focusTarget
 
             inputsRef.current[
@@ -34,22 +50,29 @@ export const CuadroPalabras = () => {
 
             setFocusTarget(null)
         }
+
     }, [focusTarget, palabra])
 
     // Comprobar una fila completa
-    const comprobarIntento = (filaActual) => {
+    const comprobarIntento = (filaActual: string[]) => {
 
         const respuesta = filaActual.join("")
-        const resultadoColores = Array(palabra.length).fill("")
-        const letrasRestantes = palabra.split("")
 
+        const resultadoColores: Color[] = Array(palabra.length).fill("")
+
+        const letrasRestantes: (string | null)[] = palabra.split("")
+
+        // Primera pasada: coincidencias exactas
         for (let i = 0; i < palabra.length; i++) {
+
             if (respuesta[i] === palabra[i]) {
+
                 resultadoColores[i] = "green"
                 letrasRestantes[i] = null
             }
         }
 
+        // Segunda pasada: letras en otra posición
         for (let i = 0; i < palabra.length; i++) {
 
             if (resultadoColores[i] === "green") continue
@@ -57,28 +80,39 @@ export const CuadroPalabras = () => {
             const posicion = letrasRestantes.indexOf(respuesta[i])
 
             if (posicion !== -1) {
+
                 resultadoColores[i] = "orange"
                 letrasRestantes[posicion] = null
+
             } else {
+
                 resultadoColores[i] = "gray"
             }
         }
 
+        // Guardar colores
         const nuevosColores = [...colores]
+
         nuevosColores[intentoActual] = resultadoColores
+
         setColores(nuevosColores)
 
+        // Comprobar si ganó
         if (respuesta === palabra) {
+
             setResultado("¡Felicidades! Adivinaste la palabra.")
             setTerminado(true)
 
         } else if (intentoActual === 4) {
+
             setResultado(
                 `¡Perdiste! La palabra correcta era: ${palabra.toUpperCase()}`
             )
+
             setTerminado(true)
 
         } else {
+
             setIntentoActual(prev => prev + 1)
 
             setFocusTarget({
@@ -89,22 +123,29 @@ export const CuadroPalabras = () => {
     }
 
     // Escribir una letra
-    const ingresarLetra = (valor, index) => {
+    const ingresarLetra = (valor: string, index: number) => {
 
         if (terminado) return
 
         const nuevoIntento = [...intentos]
-        nuevoIntento[intentoActual] = [...nuevoIntento[intentoActual]]
 
-        nuevoIntento[intentoActual][index] = valor
+        nuevoIntento[intentoActual] = [
+            ...nuevoIntento[intentoActual]
+        ]
+
+        nuevoIntento[intentoActual][index] = valor.toLowerCase()
 
         setIntentos(nuevoIntento)
 
         const filaActual = nuevoIntento[intentoActual]
 
+        // Comprobar si la fila está completa
         if (filaActual.every(letra => letra !== "")) {
+
             comprobarIntento(filaActual)
+
         } else if (index < palabra.length - 1) {
+
             setFocusTarget({
                 fila: intentoActual,
                 columna: index + 1
@@ -113,16 +154,20 @@ export const CuadroPalabras = () => {
     }
 
     // Borrar letra
-    const borrarLetra = (index) => {
+    const borrarLetra = (index: number) => {
 
         if (terminado) return
 
         const nuevoIntento = [...intentos]
-        nuevoIntento[intentoActual] = [...nuevoIntento[intentoActual]]
+
+        nuevoIntento[intentoActual] = [
+            ...nuevoIntento[intentoActual]
+        ]
 
         if (nuevoIntento[intentoActual][index] !== "") {
 
             nuevoIntento[intentoActual][index] = ""
+
             setIntentos(nuevoIntento)
 
             setFocusTarget({
@@ -133,6 +178,7 @@ export const CuadroPalabras = () => {
         } else if (index > 0) {
 
             nuevoIntento[intentoActual][index - 1] = ""
+
             setIntentos(nuevoIntento)
 
             setFocusTarget({
@@ -143,11 +189,16 @@ export const CuadroPalabras = () => {
     }
 
     // Teclado físico
-    const manejarTecladoFisico = (e, index) => {
+    const manejarTecladoFisico = (
+        e: KeyboardEvent<HTMLInputElement>,
+        index: number
+    ) => {
 
         if (terminado) return
 
+        // Navegación izquierda y derecha
         if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+
             e.preventDefault()
 
             const nuevaColumna = e.key === "ArrowLeft"
@@ -162,41 +213,60 @@ export const CuadroPalabras = () => {
             return
         }
 
+        // Borrar
         if (e.key === "Backspace") {
+
             e.preventDefault()
+
             borrarLetra(index)
+
             return
         }
 
-        if (/^[a-zñ]$/i.test(e.key)) {
+        // Ingresar letras
+        if (/^[a-zñáéíóúü]$/i.test(e.key)) {
+
             e.preventDefault()
+
             ingresarLetra(e.key.toLowerCase(), index)
         }
     }
 
     // Teclado virtual
-    const manejarTecladoVirtual = (letra) => {
+    const manejarTecladoVirtual = (letra: string) => {
 
         if (terminado) return
 
         const fila = intentos[intentoActual]
 
+        // Borrar
         if (letra === "BORRAR") {
+
             const ultimaPosicion = fila.reduce(
                 (ultima, valor, i) => valor !== "" ? i : ultima,
                 -1
             )
 
             if (ultimaPosicion !== -1) {
+
                 borrarLetra(ultimaPosicion)
+
+            } else if (fila.length > 0) {
+
+                setFocusTarget({
+                    fila: intentoActual,
+                    columna: 0
+                })
             }
 
             return
         }
 
+        // Buscar primera casilla vacía
         const posicion = fila.findIndex(valor => valor === "")
 
         if (posicion !== -1) {
+
             ingresarLetra(letra.toLowerCase(), posicion)
         }
     }
@@ -206,39 +276,64 @@ export const CuadroPalabras = () => {
 
         let nuevaPalabra = palabra
 
+        // Evitar repetir la palabra anterior
         while (palabras.length > 1 && nuevaPalabra === palabra) {
+
             const selector = Math.floor(Math.random() * palabras.length)
+
             nuevaPalabra = palabras[selector].toLowerCase()
         }
 
         setPalabra(nuevaPalabra)
 
         setIntentos(
-            Array.from({ length: 5 }, () => Array(nuevaPalabra.length).fill(""))
+            Array.from(
+                { length: 5 },
+                () => Array(nuevaPalabra.length).fill("")
+            )
         )
 
         setColores(
-            Array.from({ length: 5 }, () => Array(nuevaPalabra.length).fill(""))
+            Array.from(
+                { length: 5 },
+                () => Array(nuevaPalabra.length).fill("")
+            )
         )
 
         setIntentoActual(0)
         setTerminado(false)
         setResultado("")
+
         inputsRef.current = []
 
-        setFocusTarget({ fila: 0, columna: 0 })
+        setFocusTarget({
+            fila: 0,
+            columna: 0
+        })
     }
 
-    const filasTeclado = ["qwertyuiop", "asdfghjkl", "zxcvbnm"]
+    // Filas del teclado
+    const filasTeclado = [
+        "qwertyuiop",
+        "asdfghjkl",
+        "zxcvbnm"
+    ]
 
     return (
+
         <div className="palabras-container">
 
+            <h2>Adivina la palabra</h2>
+
+            {/* TABLERO */}
             <div className="palabras-tablero">
 
                 {intentos.map((fila, indexFila) => (
 
-                    <div key={indexFila} className="palabras-fila">
+                    <div
+                        key={indexFila}
+                        className="palabras-fila"
+                    >
 
                         {fila.map((letra, indexLetra) => (
 
@@ -266,13 +361,20 @@ export const CuadroPalabras = () => {
                                 }
 
                                 onClick={() => {
-                                    if (!terminado && indexFila === intentoActual) {
+
+                                    if (
+                                        !terminado &&
+                                        indexFila === intentoActual
+                                    ) {
+
                                         setFocusTarget({
                                             fila: indexFila,
                                             columna: indexLetra
                                         })
                                     }
                                 }}
+
+                                autoComplete="off"
                             />
 
                         ))}
@@ -288,15 +390,21 @@ export const CuadroPalabras = () => {
 
                 {filasTeclado.map((fila, index) => (
 
-                    <div className="teclado-fila" key={index}>
+                    <div
+                        className="teclado-fila"
+                        key={index}
+                    >
 
                         {fila.split("").map(letra => (
 
                             <button
                                 key={letra}
+                                type="button"
                                 className="tecla"
                                 disabled={terminado}
-                                onClick={() => manejarTecladoVirtual(letra)}
+                                onClick={() =>
+                                    manejarTecladoVirtual(letra)
+                                }
                             >
                                 {letra.toUpperCase()}
                             </button>
@@ -307,33 +415,44 @@ export const CuadroPalabras = () => {
 
                 ))}
 
+                {/* TECLA BORRAR */}
                 <div className="teclado-fila">
 
                     <button
+                        type="button"
                         className="tecla tecla-borrar"
                         disabled={terminado}
-                        onClick={() => manejarTecladoVirtual("BORRAR")}
+                        onClick={() =>
+                            manejarTecladoVirtual("BORRAR")
+                        }
                     >
-                        ⌫
+                        ⌫ BORRAR
                     </button>
 
                 </div>
 
             </div>
 
+            {/* RESULTADO */}
             {resultado && (
+
                 <h3 className="palabras-resultado">
                     {resultado}
                 </h3>
+
             )}
 
+            {/* NUEVA PARTIDA */}
             {terminado && (
+
                 <button
+                    type="button"
                     className="palabras-boton"
                     onClick={siguientePartida}
                 >
                     Siguiente partida
                 </button>
+
             )}
 
         </div>
